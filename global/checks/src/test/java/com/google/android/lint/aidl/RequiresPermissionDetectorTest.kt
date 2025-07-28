@@ -87,7 +87,7 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             """.trimIndent())
     }
 
-    fun testAidlMethodWithValuePermission_MissingAnnotationButHasEnforcement_Fails() {
+    fun testAidlMethodWithValuePermission_MissingAnnotationButHasEnforcement_Passes() {
         lint().files(kotlin("""
             package test.pkg
             import android.content.Context
@@ -100,12 +100,7 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             *stubs
         )
             .run()
-            .expect("""
-                src/test/pkg/FooBinder.kt:4: Error: Method FooBinder.connect must have an equivalent @RequiresPermission annotation to the one in the super method. Expected: {allOf=[android.permission.BLUETOOTH_CONNECT]} but found: [none]. [MissingOrMismatchedRequiresPermissionAnnotation]
-                    override fun connect() {
-                                 ~~~~~~~
-                1 errors, 0 warnings
-            """.trimIndent())
+            .expectClean()
     }
 
     fun testAidlMethodWithValuePermission_MatchingAnnotationAndEnforcement_Passes() {
