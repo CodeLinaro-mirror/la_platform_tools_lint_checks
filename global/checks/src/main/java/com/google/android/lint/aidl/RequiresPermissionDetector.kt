@@ -43,20 +43,29 @@ import org.jetbrains.uast.visitor.AbstractUastVisitor
  *
  * This detector performs two main functions:
  *
- * 1.  **Override Verification:** For methods that override a super-method with a
- * `@RequiresPermission` annotation (such as an AIDL interface method), it ensures the
- * implementation method has a `@RequiresPermission` annotation that is semantically
- * identical to the one on the super-method.
+ * 1. Override Verification: For a method that overrides a super-method annotated with
+ * `@RequiresPermission` (such as an AIDL interface method), this check verifies that the
+ * permission contract is fulfilled. The contract can be satisfied in two ways:
+ *
+ * - The overriding method itself has a semantically identical `@RequiresPermission` annotation.
+ *
+ * - The body of the overriding method calls other APIs that, in aggregate, require or enforce
+ * the same permissions as the super-method. This allows implementations to delegate
+ * permission-sensitive logic to helper methods without redundantly annotating the override
+ * itself.
+ *
  * (See `ISSUE_MISSING_OR_MISMATCHED_REQUIRES_PERMISSION_ANNOTATION`)
  *
- * 2.  **Permission Propagation:** For any method that does not override a permission-annotated
- * method, it checks that its `@RequiresPermission` annotation correctly reflects the permissions
- * required by the methods it calls.
+ * 2. Permission Propagation: For any method, it checks that its `@RequiresPermission` annotation
+ * correctly reflects the permissions required by the methods it calls and the permission checks it
+ * performs.
+ *
  * - It reports an error if the annotation is "too narrow" (i.e., it fails to declare a
- * permission that a called method requires).
- * - It also reports an error if the annotation is "too broad" (i.e., it declares a
- * permission that is not required by any of its callees), to prevent unnecessary
- * permission declarations.
+ * permission that a called API requires).
+ *
+ * - It also reports an error if the annotation is "too broad" (i.e., it declares a permission
+ * that is not actually required or enforced by its body).
+ *
  * (See `ISSUE_INCORRECT_REQUIRES_PERMISSION_PROPAGATION`)
  *
  * The detector correctly handles `allOf` and `anyOf` permission sets and ignores permission checks
@@ -79,8 +88,16 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             }
 
             val superPermissions = getRequiredPermissionsFromSuper(context, node)
-            val declaredPermissions = getRequiredPermissionsFromMethod(context, node)
+            val enforcedPermissions = PermissionEnforcementVisitor(context)
+                    .apply { node.accept(this) }
+                    .enforcedPermissions
 
+            if (!superPermissions.isEmpty() && enforcedPermissions == superPermissions) {
+                // Allow an unannotated override if it correctly enforces the required permissions
+                return
+            }
+
+            val declaredPermissions = getRequiredPermissionsFromMethod(context, node)
             val nodeName = (node.uastParent as? PsiClass)?.name + "." + node.name
             if (!superPermissions.isEmpty() && declaredPermissions != superPermissions) {
                 context.report(
@@ -92,10 +109,6 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
                 )
                 return
             }
-
-            val enforcementVisitor = PermissionEnforcementVisitor(context)
-            node.accept(enforcementVisitor)
-            val enforcedPermissions = enforcementVisitor.enforcedPermissions
 
             if (declaredPermissions.isEmpty() && enforcedPermissions.isEmpty()) {
                 return
@@ -190,15 +203,14 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
     }
 
     private fun getRequiredPermissionsFromSuper(context: JavaContext, method: UMethod): PermissionHolder {
-        val holder = PermissionHolder()
+        val permissionHolder = PermissionHolder()
         method.javaPsi.findSuperMethods().forEach { superMethod ->
-            context.evaluator.getAnnotation(superMethod, ANNOTATION_REQUIRES_PERMISSION)
-                ?.let { holder.addAll(parseAnnotation(context, it)) }
+            permissionHolder.addAll(getRequiredPermissionsFromMethod(context, superMethod))
         }
-        return holder
+        return permissionHolder
     }
 
-    private fun getRequiredPermissionsFromMethod(context: JavaContext, method: UMethod): PermissionHolder {
+    private fun getRequiredPermissionsFromMethod(context: JavaContext, method: PsiMethod): PermissionHolder {
         return context.evaluator.getAnnotation(method, ANNOTATION_REQUIRES_PERMISSION)
             ?.let { parseAnnotation(context, it) }
             ?: PermissionHolder()
