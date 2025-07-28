@@ -48,7 +48,7 @@ class CheckFlagsRuleDetector : Detector(), SourceCodeScanner {
                 }
 
                 val hasCheckFlagsRule =
-                    node.fields.any { field ->
+                    node.allFields.any { field ->
                         field.type.canonicalText ==
                             "android.platform.test.flag.junit.CheckFlagsRule"
                     }
