@@ -17,6 +17,7 @@
 package com.google.android.lint.flags
 
 import com.android.tools.lint.checks.infrastructure.LintDetectorTest
+import com.android.tools.lint.checks.infrastructure.TestFile
 import com.android.tools.lint.checks.infrastructure.TestLintTask
 import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.Issue
@@ -302,6 +303,83 @@ class CheckFlagsRuleDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
+    @Test
+    fun testRequiresFlagsEnabled_ruleInSuperclass_passes() {
+        lint()
+            .files(
+                java(
+                        """
+                    package com.example.app;
+                    import android.platform.test.annotations.RequiresFlagsEnabled;
+
+                    public class ExampleUnitTest extends BaseTestWithRule {
+                        @RequiresFlagsEnabled("my_flag")
+                        public void testMethod() {}
+                    }
+                    """
+                    )
+                    .indented(),
+                baseTestWithRule,
+                *stubs,
+            )
+            .run()
+            .expectClean()
+    }
+
+    @Test
+    fun testRequiresFlagsDisabled_ruleInSuperclass_passes() {
+        lint()
+            .files(
+                java(
+                        """
+                    package com.example.app;
+                    import android.platform.test.annotations.RequiresFlagsDisabled;
+
+                    @RequiresFlagsDisabled("my_flag")
+                    public class ExampleUnitTest extends BaseTestWithRule {
+                        public void testMethod() {}
+                    }
+                    """
+                    )
+                    .indented(),
+                baseTestWithRule,
+                *stubs,
+            )
+            .run()
+            .expectClean()
+    }
+
+    @Test
+    fun testRequiresFlagsEnabled_noRuleInHierarchy_throws() {
+        lint()
+            .files(
+                java(
+                        """
+                    package com.example.app;
+                    import android.platform.test.annotations.RequiresFlagsEnabled;
+
+                    public class ExampleUnitTest extends BaseTestWithoutRule {
+                        @RequiresFlagsEnabled("my_flag")
+                        public void testMethod() {}
+                    }
+                    """
+                    )
+                    .indented(),
+                baseTestWithoutRule,
+                *stubs,
+            )
+            .run()
+            .expect(
+                """
+                src/com/example/app/ExampleUnitTest.java:4: Error: Class ExampleUnitTest uses @RequiresFlagsEnabled or @RequiresFlagsDisabled and must have a CheckFlagsRule. [MissingCheckFlagsRule]
+                public class ExampleUnitTest extends BaseTestWithoutRule {
+                             ~~~~~~~~~~~~~~~
+                1 errors, 0 warnings
+                """
+                    .trimIndent()
+            )
+    }
+
     private val requiresFlagsEnabledStub =
         java(
                 """
@@ -347,6 +425,32 @@ class CheckFlagsRuleDetectorTest : LintDetectorTest() {
                 """
             package org.junit;
             public @interface Test {}
+            """
+            )
+            .indented()
+
+    private val baseTestWithRule: TestFile =
+        java(
+                """
+            package com.example.app;
+            import android.platform.test.flag.junit.CheckFlagsRule;
+            import org.junit.Rule;
+
+            public class BaseTestWithRule {
+                @Rule
+                public final CheckFlagsRule mCheckFlagsRule = new CheckFlagsRule();
+            }
+            """
+            )
+            .indented()
+
+    private val baseTestWithoutRule: TestFile =
+        java(
+                """
+            package com.example.app;
+            public class BaseTestWithoutRule {
+                // This base class intentionally does not have the rule.
+            }
             """
             )
             .indented()
