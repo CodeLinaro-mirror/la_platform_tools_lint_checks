@@ -566,6 +566,85 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             """.trimIndent())
     }
 
+    fun testPermissionEnforcement_ViaPermissionMethodAndPermissionName_MatchingAnnotation_Passes() {
+        lint().files(kotlin("""
+            package test.pkg
+            class FooBinder(val util: Util): IFoo.Stub() {
+                override fun connect() {
+                    util.checkConnectPermission()
+                }
+            }
+            class Util() {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun checkConnectPermission() {
+                    checkPermissionForDelivery("android.permission.BLUETOOTH_CONNECT")
+                }
+                @android.annotation.PermissionMethod
+                fun checkPermissionForDelivery(@android.annotation.PermissionName permission: String) {
+                }
+            }
+            """).indented(),
+            *stubs
+        )
+            .run()
+            .expectClean()
+    }
+
+    fun testPermissionEnforcement_ViaPermissionMethodMissingPermissionName_Fails() {
+        lint().files(kotlin("""
+            package test.pkg
+            class FooBinder(val util: Util): IFoo.Stub() {
+                override fun connect() {
+                    util.checkConnectPermission()
+                }
+            }
+            class Util() {
+                @android.annotation.PermissionMethod
+                fun checkConnectPermission() {
+                }
+            }
+            """).indented(),
+            *stubs
+        )
+            .run()
+            .expect("""
+            src/test/pkg/FooBinder.kt:3: Error: Method FooBinder.connect must have an equivalent @RequiresPermission annotation to the one in the super method. Expected: {allOf=[android.permission.BLUETOOTH_CONNECT]} but found: [none]. [MissingOrMismatchedRequiresPermissionAnnotation]
+                override fun connect() {
+                             ~~~~~~~
+            1 errors, 0 warnings
+        """.trimIndent())
+    }
+
+    fun testPermissionEnforcement_ViaPermissionMethodAndPermissionName_WrongAnnotation_Fails() {
+        lint().files(kotlin("""
+            package test.pkg
+            import android.permission.PermissionManager
+            class FooBinder(val util: Util): IFoo.Stub() {
+                override fun connect() {
+                    util.checkConnectPermission()
+                }
+            }
+            class Util(val permissionManager: PermissionManager) {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun checkConnectPermission() {
+                    checkPermissionForDelivery("android.permission.BLUETOOTH_SCAN")
+                }
+                @android.annotation.PermissionMethod
+                fun checkPermissionForDelivery(@android.annotation.PermissionName permission: String) {
+                }
+            }
+            """).indented(),
+            *stubs
+        )
+            .run()
+            .expect("""
+            src/test/pkg/FooBinder.kt:10: Error: Method Util.checkConnectPermission is missing a @RequiresPermission annotation or it's too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_SCAN]} but is only annotated with {allOf=[android.permission.BLUETOOTH_CONNECT]}. [IncorrectRequiresPermissionPropagation]
+                fun checkConnectPermission() {
+                    ~~~~~~~~~~~~~~~~~~~~~~
+            1 errors, 0 warnings
+        """.trimIndent())
+    }
+
     private val manifestPermissionStub: TestFile = java(
         """
         package android.Manifest;
@@ -637,6 +716,20 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
         """
     ).indented()
 
+    private val permissionMethodAnnotationStub: TestFile = java("""
+        package android.annotation;
+        public @interface PermissionMethod {
+            String value() default "";
+            String[] allOf() default {};
+            String[] anyOf() default {};
+        }
+        """).indented()
+
+    private val permissionNameAnnotationStub: TestFile = java("""
+        package android.annotation;
+        public @interface PermissionName {}
+        """).indented()
+
     private val binderStub: TestFile = java("""
         package android.os;
         public class Binder {
@@ -686,6 +779,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
         intentStub,
         permissionCheckerStub,
         permissionManagerStub,
+        permissionMethodAnnotationStub,
+        permissionNameAnnotationStub,
         binderStub,
         interfaceIFooStub,
     )
