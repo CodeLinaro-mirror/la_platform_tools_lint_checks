@@ -26,9 +26,12 @@ import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
+import com.android.tools.lint.detector.api.getUMethod
 import com.google.android.lint.CLASS_CONTEXT
 import com.google.android.lint.CLASS_PERMISSION_CHECKER
 import com.google.android.lint.CLASS_PERMISSION_MANAGER
+import com.google.android.lint.hasPermissionNameAnnotation
+import com.google.android.lint.isPermissionMethodCall
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMethod
 import org.jetbrains.uast.UAnnotation
@@ -198,6 +201,14 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             } else if (context.evaluator.isMemberInSubClassOf(method, CLASS_PERMISSION_MANAGER, false)
                 && method.name.matches(PERMISSION_MANAGER_ENFORCEMENT_METHOD_REGEX)) {
                 extractPermissionFromArgument(node, 0)
+            } else if (isPermissionMethodCall(node)) {
+                node.resolve()?.getUMethod()
+                    ?.uastParameters
+                    ?.forEachIndexed { index, parameter ->
+                        if (hasPermissionNameAnnotation(parameter)) {
+                            extractPermissionFromArgument(node, index)
+                        }
+                    }
             }
         }
     }
