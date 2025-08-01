@@ -38,7 +38,7 @@ class AndroidGlobalIssueRegistry : IssueRegistry() {
             // TODO(b/264451752): re-enable new rules one by one once this is built from source
             // RequiresPermissionDetector.ISSUE_MISSING_OR_MISMATCHED_REQUIRES_PERMISSION_ANNOTATION,
             // RequiresPermissionDetector.ISSUE_INCORRECT_REQUIRES_PERMISSION_PROPAGATION,
-            // PermissionAnnotationDetector.ISSUE_MISSING_PERMISSION_ANNOTATION,
+            PermissionAnnotationDetector.ISSUE_MISSING_PERMISSION_ANNOTATION,
             SimpleManualPermissionEnforcementDetector.ISSUE_SIMPLE_MANUAL_PERMISSION_ENFORCEMENT,
             // SimpleRequiresNoPermissionDetector.ISSUE_SIMPLE_REQUIRES_NO_PERMISSION,
             // CheckFlagsRuleDetector.ISSUE_MISSING_CHECK_FLAGS_RULE,
