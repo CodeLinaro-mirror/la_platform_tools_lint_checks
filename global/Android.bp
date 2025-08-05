@@ -27,9 +27,6 @@ java_library_host {
     ],
     static_libs: ["AndroidCommonLint"],
     kotlincflags: ["-Xjvm-default=all"],
-    dist: {
-        targets: ["droid"],
-    },
 }
 
 java_test_host {
