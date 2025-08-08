@@ -39,7 +39,7 @@ class AndroidGlobalIssueRegistry : IssueRegistry() {
             // RequiresPermissionDetector.ISSUE_MISSING_OR_MISMATCHED_REQUIRES_PERMISSION_ANNOTATION,
             // RequiresPermissionDetector.ISSUE_INCORRECT_REQUIRES_PERMISSION_PROPAGATION,
             // PermissionAnnotationDetector.ISSUE_MISSING_PERMISSION_ANNOTATION,
-            // SimpleManualPermissionEnforcementDetector.ISSUE_SIMPLE_MANUAL_PERMISSION_ENFORCEMENT,
+            SimpleManualPermissionEnforcementDetector.ISSUE_SIMPLE_MANUAL_PERMISSION_ENFORCEMENT,
             // SimpleRequiresNoPermissionDetector.ISSUE_SIMPLE_REQUIRES_NO_PERMISSION,
             // CheckFlagsRuleDetector.ISSUE_MISSING_CHECK_FLAGS_RULE,
     )
