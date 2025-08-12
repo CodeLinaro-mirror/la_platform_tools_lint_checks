@@ -58,7 +58,7 @@ class PermissionAnnotationDetector : AidlImplementationDetector() {
             node,
             context.getLocation(node),
             """
-                ${node.name} should be annotated with either @EnforcePermission, \
+                $fullyQualifiedInterfaceName.${node.name} should be annotated with either @EnforcePermission, \
                 @RequiresNoPermission or @PermissionManuallyEnforced.
             """.trimMargin()
         )
