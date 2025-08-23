@@ -37,19 +37,51 @@ class SoongModule:
 
     The constructor takes the name of the module (for example,
     "framework-minus-apex"). find() must be called to extract the intermediate
-    module path from Soong's module-info.json
+    module path using aninja.
     """
     def __init__(self, name):
         self._name = name
 
-    def find(self, module_info):
-        """Finds the module in the loaded module_info.json."""
-        if self._name not in module_info:
-            raise Exception(f"Module {self._name} not found!")
+    def find(self):
+        """Finds the module path using aninja."""
+        print(f"Finding module {self._name} with aninja...")
+        try:
+            cmd = ["aninja", "-t", "query", f"{self._name}-lint"]
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                check=True,
+                cwd=ANDROID_BUILD_TOP)
 
-        partial_path = module_info[self._name]["path"][0]
-        print(f"Found module {partial_path}/{self._name}.")
-        self._path = f"{PATH_PREFIX}/{partial_path}/{self._name}/{PATH_SUFFIX}"
+            output = result.stdout
+            lines = output.splitlines()
+
+            try:
+                input_phony_index = next(
+                    i for i, line in enumerate(lines)
+                    if line.strip() == "input: phony")
+            except StopIteration:
+                raise Exception(
+                    f"Could not find 'input: phony' in aninja output for {self._name}-lint\nOutput:\n{output}"
+                )
+
+            if input_phony_index + 1 >= len(lines):
+                raise Exception(
+                    f"No path found after 'input: phony' for {self._name}-lint")
+
+            path_line = lines[input_phony_index + 1].strip()
+            module_path = os.path.dirname(path_line)
+
+            print(f"Found module {self._name} path: {module_path}.")
+            self._path = module_path
+        except FileNotFoundError:
+            raise Exception(
+                "`aninja` not found. Make sure you have run `m aninja` and it is in your PATH."
+            )
+        except subprocess.CalledProcessError as e:
+            raise Exception(
+                f"aninja failed for module {self._name}-lint:\n{e.stderr}")
 
     def find_java_deps(self, module_java_deps):
         """Finds the dependencies of a Java module in the loaded module_bp_java_deps.json.
@@ -107,27 +139,13 @@ class SoongLintWrapper:
 
         os.chdir(ANDROID_BUILD_TOP)
 
-    @functools.cached_property
-    def _module_info(self):
-        """Returns the JSON content of module-info.json."""
-        print("Refreshing Soong modules...")
-        try:
-            os.mkdir(ANDROID_PRODUCT_OUT)
-        except OSError:
-            pass
-        subprocess.call(f"{SOONG_UI} --make-mode {PRODUCT_OUT}/module-info.json", **self._kwargs)
-        print("done.")
-
-        with open(f"{ANDROID_PRODUCT_OUT}/module-info.json") as f:
-            return json.load(f)
-
     def _find_module(self, module_name):
         """Returns a SoongModule from a module name.
 
         Ensures that the module is known to Soong.
         """
         module = SoongModule(module_name)
-        module.find(self._module_info)
+        module.find()
         return module
 
     def _find_modules(self, module_names):
@@ -159,7 +177,7 @@ class SoongLintWrapper:
         dep_names = module.find_java_deps(self._module_java_deps)
         for dep_name in dep_names:
             dep = SoongModule(dep_name)
-            dep.find(self._module_info)
+            dep.find()
             deps.append(dep)
         return deps
 
