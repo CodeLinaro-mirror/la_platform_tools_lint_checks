@@ -90,6 +90,18 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
                 return
             }
 
+            val containingClass = node.containingClass ?: return
+            if (context.evaluator.inheritsFrom(containingClass, BINDER_CLASS, true)) {
+                val isBinderMethod = node.name == "onTransact" || node.name == "dump"
+                val isGeneratedBinderClass = containingClass.name?.matches(
+                    BINDER_INTERNALS_REGEX
+                ) == true
+
+                if (isBinderMethod || isGeneratedBinderClass) {
+                    return
+                }
+            }
+
             val superPermissions = getRequiredPermissionsFromSuper(context, node)
             val enforcedPermissions = PermissionEnforcementVisitor(context)
                     .apply { node.accept(this) }
@@ -150,7 +162,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             val method = node.resolve() ?: return true
 
             val qualifiedName = method.containingClass?.qualifiedName
-            if (qualifiedName == "android.os.Binder") {
+            if (qualifiedName == BINDER_CLASS) {
                 when (method.name) {
                     "clearCallingIdentity" -> {
                         isIdentityCleared = true
@@ -291,6 +303,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
     }
 
     companion object {
+        private val BINDER_INTERNALS_REGEX = "^(Stub|Default|Proxy)$".toRegex()
         private val CONTEXT_ENFORCEMENT_METHOD_REGEX =
             "^(enforce|check)(Calling)?(OrSelf)?Permission$".toRegex()
         private val PERMISSION_CHECKER_ENFORCEMENT_METHOD_REGEX =
