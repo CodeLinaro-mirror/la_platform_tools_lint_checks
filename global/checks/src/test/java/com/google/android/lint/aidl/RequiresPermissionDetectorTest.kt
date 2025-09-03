@@ -752,6 +752,11 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
         package test.pkg;
         import android.annotation.RequiresPermission;
         public interface IFoo extends android.os.IInterface {
+            public static class Default extends android.os.Binder implements IFoo {
+                @Override public void connect() {}
+                @Override public void scanAndAdvertise() {}
+                @Override public void disable() {}
+            }
             public static abstract class Stub extends android.os.Binder implements IFoo {
             }
             public void foo();
