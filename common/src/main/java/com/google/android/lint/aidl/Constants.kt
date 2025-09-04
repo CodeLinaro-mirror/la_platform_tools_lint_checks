@@ -27,8 +27,8 @@ val AIDL_PERMISSION_ANNOTATIONS = listOf(
         ANNOTATION_PERMISSION_MANUALLY_ENFORCED
 )
 
-const val BINDER_CLASS = "android.os.Binder"
-const val IINTERFACE_INTERFACE = "android.os.IInterface"
+const val CLASS_BINDER = "android.os.Binder"
+const val INTERFACE_IINTERFACE = "android.os.IInterface"
 
 const val PERMISSION_PREFIX_LITERAL = "android.permission."
 

@@ -65,10 +65,10 @@ fun isStub(context: JavaContext, psiClass: PsiClass?): Boolean {
     if (!context.evaluator.isStatic(psiClass)) return false
     if (!context.evaluator.isAbstract(psiClass)) return false
 
-    if (!hasSingleAncestor(psiClass.extendsList, BINDER_CLASS)) return false
+    if (!hasSingleAncestor(psiClass.extendsList, CLASS_BINDER)) return false
 
     val parent = psiClass.parent as? PsiClass ?: return false
-    if (!hasSingleAncestor(parent.extendsList, IINTERFACE_INTERFACE)) return false
+    if (!hasSingleAncestor(parent.extendsList, INTERFACE_IINTERFACE)) return false
 
     val parentName = parent.qualifiedName ?: return false
     if (!hasSingleAncestor(psiClass.implementsList, parentName)) return false
