@@ -94,7 +94,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             }
 
             val containingClass = node.containingClass ?: return
-            if (context.evaluator.inheritsFrom(containingClass, BINDER_CLASS, true)) {
+            if (context.evaluator.inheritsFrom(containingClass, CLASS_BINDER, true)) {
                 val isBinderMethod = node.name == "onTransact" || node.name == "dump"
                 val isGeneratedBinderClass = containingClass.name?.matches(
                     BINDER_INTERNALS_REGEX
@@ -165,7 +165,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             val method = node.resolve() ?: return true
 
             val qualifiedName = method.containingClass?.qualifiedName
-            if (qualifiedName == BINDER_CLASS) {
+            if (qualifiedName == CLASS_BINDER) {
                 when (method.name) {
                     "clearCallingIdentity" -> {
                         isIdentityCleared = true
