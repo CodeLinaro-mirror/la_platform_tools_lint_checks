@@ -18,6 +18,7 @@ package com.google.android.lint.aidl
 
 import com.android.tools.lint.checks.infrastructure.LintDetectorTest
 import com.android.tools.lint.checks.infrastructure.TestLintTask
+import com.android.tools.lint.checks.infrastructure.TestMode
 import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.Issue
 
@@ -411,6 +412,8 @@ class SimpleManualPermissionEnforcementDetectorTest : LintDetectorTest() {
             ).indented(),
             *stubs
         )
+            // TODO(b/443734420): Remove this once the bug is fixed.
+            .skipTestModes(TestMode.PARENTHESIZED)
             .run()
             .expect(
                 """
@@ -456,6 +459,8 @@ class SimpleManualPermissionEnforcementDetectorTest : LintDetectorTest() {
                 ).indented(),
                 *stubs
         )
+                // TODO(b/443734420): Remove this once the bug is fixed.
+                .skipTestModes(TestMode.PARENTHESIZED)
                 .run()
                 .expect(
                     """
@@ -503,6 +508,8 @@ class SimpleManualPermissionEnforcementDetectorTest : LintDetectorTest() {
             ).indented(),
             *stubs
         )
+            // TODO(b/443734420): Remove this once the bug is fixed.
+            .skipTestModes(TestMode.PARENTHESIZED)
             .run()
             .expect(
                 """
@@ -555,6 +562,8 @@ class SimpleManualPermissionEnforcementDetectorTest : LintDetectorTest() {
             ).indented(),
             *stubs
         )
+            // TODO(b/443734420): Remove this once the bug is fixed.
+            .skipTestModes(TestMode.PARENTHESIZED)
             .run()
             .expect(
                 """
@@ -744,6 +753,8 @@ class SimpleManualPermissionEnforcementDetectorTest : LintDetectorTest() {
                 ).indented(),
                 *stubs
         )
+                // TODO(b/443734420): Remove this once the bug is fixed.
+                .skipTestModes(TestMode.PARENTHESIZED)
                 .run()
                 .expect(
                     """
