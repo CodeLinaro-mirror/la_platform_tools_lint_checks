@@ -49,8 +49,8 @@ class AnnotatedAidlCounterTest : LintDetectorTest() {
         )
         .run()
         .expect("""
-        app: Information: module app => Stat(unannotated=0, enforced=1, notRequired=0) [AnnotatedAidlCounter]
-        0 errors, 0 warnings
+        app: Hint: module app => Stat(unannotated=0, enforced=1, notRequired=0) [AnnotatedAidlCounter]
+        0 errors, 0 warnings, 1 hint
         """)
     }
 
