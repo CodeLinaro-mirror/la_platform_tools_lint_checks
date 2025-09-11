@@ -103,6 +103,63 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
+    fun testAidlMethodWithValuePermission_MissingAnnotationButHasEnforcementInHelper_Passes() {
+        lint().files(kotlin("""
+            package test.pkg
+            import android.content.Context
+            class FooBinder(val util: Util): IFoo.Stub() {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun getServiceAndEnforceConnect() {
+                    util.checkConnectPermission()
+                }
+                override fun connect() {
+                    getServiceAndEnforceConnect()
+                }
+            }
+            class Util(val context: Context) {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun checkConnectPermission() {
+                    context.enforceCallingOrSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT, null)
+                }
+            }
+            """).indented(),
+            *stubs
+        )
+            .run()
+            .expectClean()
+    }
+
+    fun testAidlMethodWithoutRequiresPermission_NoAnnotationButHasEnforcementInHelper_Fails() {
+        lint().files(kotlin("""
+            package test.pkg
+            import android.content.Context
+            class FooBinder(val util: Util): IFoo.Stub() {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun getServiceAndEnforceConnect() {
+                    util.checkConnectPermission()
+                }
+                override fun foo() {
+                    getServiceAndEnforceConnect()
+                }
+            }
+            class Util(val context: Context) {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                fun checkConnectPermission() {
+                    context.enforceCallingOrSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT, null)
+                }
+            }
+            """).indented(),
+            *stubs
+        )
+            .run()
+            .expect("""
+                src/test/pkg/FooBinder.kt:8: Error: Method FooBinder.foo is missing a @RequiresPermission annotation or it's too narrow. It calls APIs that require {allOf=[android.permission.BLUETOOTH_CONNECT]} but is only annotated with [none]. [IncorrectRequiresPermissionPropagation]
+                    override fun foo() {
+                                 ~~~
+                1 errors, 0 warnings
+            """.trimIndent())
+    }
+
     fun testAidlMethodWithValuePermission_MatchingAnnotationAndEnforcement_Passes() {
         lint().files(kotlin("""
             package test.pkg
@@ -752,6 +809,11 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
         package test.pkg;
         import android.annotation.RequiresPermission;
         public interface IFoo extends android.os.IInterface {
+            public static class Default extends android.os.Binder implements IFoo {
+                @Override public void connect() {}
+                @Override public void scanAndAdvertise() {}
+                @Override public void disable() {}
+            }
             public static abstract class Stub extends android.os.Binder implements IFoo {
             }
             public void foo();

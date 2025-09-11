@@ -33,7 +33,10 @@ import com.google.android.lint.CLASS_PERMISSION_MANAGER
 import com.google.android.lint.hasPermissionNameAnnotation
 import com.google.android.lint.isPermissionMethodCall
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiReferenceExpression
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UElement
@@ -88,6 +91,18 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
         override fun visitMethod(node: UMethod) {
             if (context.evaluator.isAbstract(node)) {
                 return
+            }
+
+            val containingClass = node.containingClass ?: return
+            if (context.evaluator.inheritsFrom(containingClass, CLASS_BINDER, true)) {
+                val isBinderMethod = node.name == "onTransact" || node.name == "dump"
+                val isGeneratedBinderClass = containingClass.name?.matches(
+                    BINDER_INTERNALS_REGEX
+                ) == true
+
+                if (isBinderMethod || isGeneratedBinderClass) {
+                    return
+                }
             }
 
             val superPermissions = getRequiredPermissionsFromSuper(context, node)
@@ -150,7 +165,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             val method = node.resolve() ?: return true
 
             val qualifiedName = method.containingClass?.qualifiedName
-            if (qualifiedName == "android.os.Binder") {
+            if (qualifiedName == CLASS_BINDER) {
                 when (method.name) {
                     "clearCallingIdentity" -> {
                         isIdentityCleared = true
@@ -233,16 +248,32 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
         fun getPermissions(value: UExpression?, context: JavaContext): Set<String> {
             if (value == null) return emptySet()
 
+            fun extractStringFromPsi(psi: PsiElement?): String? {
+                return when (psi) {
+                    is PsiReferenceExpression -> {
+                        val text = psi.text
+                        if (text.contains(".permission.")) text else null
+                    }
+                    is PsiLiteralExpression -> {
+                        psi.value as? String
+                    }
+                    else -> null
+                }
+            }
+
             if (value is UCallExpression && value.kind.name == "array_initializer") {
-                return value.valueArguments
-                    .mapNotNull { arg -> ConstantEvaluator.evaluate(context, arg)?.toString() }
+                return value.valueArguments.mapNotNull { arg ->
+                    val evaluated = ConstantEvaluator.evaluate(context, arg)
+                    evaluated?.toString() ?: extractStringFromPsi(arg.sourcePsi)
+                }
                     .filter { it.isNotEmpty() }
                     .toSet()
             }
 
             val evaluated = ConstantEvaluator.evaluate(context, value)
-            return if (evaluated is String && evaluated.isNotEmpty()) {
-                setOf(evaluated)
+            val result = evaluated?.toString() ?: extractStringFromPsi(value.sourcePsi)
+            return if (result != null && result.isNotEmpty()) {
+                setOf(result)
             } else {
                 emptySet()
             }
@@ -291,6 +322,7 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
     }
 
     companion object {
+        private val BINDER_INTERNALS_REGEX = "^(Stub|Default|Proxy)$".toRegex()
         private val CONTEXT_ENFORCEMENT_METHOD_REGEX =
             "^(enforce|check)(Calling)?(OrSelf)?Permission$".toRegex()
         private val PERMISSION_CHECKER_ENFORCEMENT_METHOD_REGEX =
