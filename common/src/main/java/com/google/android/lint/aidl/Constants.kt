@@ -149,4 +149,6 @@ val EXCLUDED_CPP_INTERFACES = listOf(
         "IAAudioClient",
         "IAAudioService",
         "VtsFuzzer",
+        "IDynamicInstrumentationManager",
+        "IUprobeStatsService",
 )
