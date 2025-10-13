@@ -1,0 +1,18 @@
+rust_binary_host {
+    name: "lint_report_analyzer",
+    srcs: ["src/lint_report_analyzer.rs"],
+    edition: "2021",
+    prefer_rlib: true,
+    rustlibs: [
+        "libclap",
+        "libserde",
+        "libserde_json",
+        "libserde_xml_rs",
+        "libzip",
+        "libwalkdir",
+        "libtempfile",
+    ],
+    proc_macros: [
+        "libserde_derive",
+    ],
+}
