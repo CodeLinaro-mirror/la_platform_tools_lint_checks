@@ -1,0 +1,8 @@
+rust_binary_host {
+    name: "repo_lsc",
+    crate_name: "repo_lsc",
+    srcs: ["src/repo_lsc.rs"],
+    rustlibs: [
+        "libclap",
+    ],
+}
