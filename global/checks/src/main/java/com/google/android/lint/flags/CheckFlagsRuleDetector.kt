@@ -29,6 +29,8 @@ import java.util.EnumSet
 import org.jetbrains.uast.UAnnotated
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UElement
+import org.jetbrains.uast.UField
+import org.jetbrains.uast.toUElement
 
 /**
  * Lint detector to ensure that any class that uses test flag annotations (@RequiresFlagsEnabled
@@ -47,13 +49,7 @@ class CheckFlagsRuleDetector : Detector(), SourceCodeScanner {
                     return
                 }
 
-                val hasCheckFlagsRule =
-                    node.allFields.any { field ->
-                        field.type.canonicalText ==
-                            "android.platform.test.flag.junit.CheckFlagsRule"
-                    }
-
-                if (!hasCheckFlagsRule) {
+                if (!node.hasCheckFlagsRule()) {
                     context.report(
                         ISSUE_MISSING_CHECK_FLAGS_RULE,
                         node,
@@ -73,12 +69,24 @@ class CheckFlagsRuleDetector : Detector(), SourceCodeScanner {
         return node.methods.any { method -> method.hasRequiresFlagsAnnotation() }
     }
 
+    private fun UClass.hasCheckFlagsRule(): Boolean {
+        if (this.fields.any { it.isCheckFlagsRule() }) {
+            return true
+        }
+
+        return this.supers.any { it.toUElement(UClass::class.java)?.hasCheckFlagsRule() ?: false }
+    }
+
     private fun UAnnotated.hasRequiresFlagsAnnotation(): Boolean {
         return findAnnotation("android.platform.test.annotations.RequiresFlagsEnabled") != null ||
             findAnnotation("android.platform.test.annotations.RequiresFlagsDisabled") != null
     }
 
+    private fun UField.isCheckFlagsRule() = this.type.canonicalText == CHECK_FLAGS_RULE
+
     companion object {
+        private const val CHECK_FLAGS_RULE = "android.platform.test.flag.junit.CheckFlagsRule"
+
         private const val EXPLANATION =
             """
             The `@RequiresFlagsEnabled` and `@RequiresFlagsDisabled` annotations
