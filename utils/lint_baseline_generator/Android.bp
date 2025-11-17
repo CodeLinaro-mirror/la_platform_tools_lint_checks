@@ -1,0 +1,21 @@
+rust_binary_host {
+    name: "lint_baseline_generator",
+    srcs: ["src/main.rs"],
+    edition: "2021",
+    prefer_rlib: true,
+    rustlibs: [
+        "libanyhow",
+        "libclap",
+        "libregex",
+        "libserde",
+        "libserde_json",
+        // TODO: b/456950343 - upgrade the crate to 0.8.1 so we can run the script with soong instead of cargo
+        "libserde_xml_rs",
+        "libzip",
+        "libwalkdir",
+        "libtempfile",
+    ],
+    proc_macros: [
+        "libserde_derive",
+    ],
+}
