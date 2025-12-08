@@ -59,9 +59,9 @@ class ExemptAidlInterfacesGeneratorTest : LintDetectorTest() {
             .run()
             .expect(
                 """
-                    app: Information: "IFoo",
+                    app: Hint: "IFoo",
                     "IBar", [PermissionAnnotationExemptAidlInterfaces]
-                    0 errors, 0 warnings
+                    0 errors, 0 warnings, 1 hint
                 """
             )
     }
@@ -94,8 +94,8 @@ class ExemptAidlInterfacesGeneratorTest : LintDetectorTest() {
             .run()
             .expect(
                 """
-                    app: Information: "IFoo", [PermissionAnnotationExemptAidlInterfaces]
-                    0 errors, 0 warnings
+                    app: Hint: "IFoo", [PermissionAnnotationExemptAidlInterfaces]
+                    0 errors, 0 warnings, 1 hint
                 """
             )
     }
@@ -120,8 +120,8 @@ class ExemptAidlInterfacesGeneratorTest : LintDetectorTest() {
             .run()
             .expect(
                 """
-                    app: Information: "IFoo", [PermissionAnnotationExemptAidlInterfaces]
-                    0 errors, 0 warnings
+                    app: Hint: "IFoo", [PermissionAnnotationExemptAidlInterfaces]
+                    0 errors, 0 warnings, 1 hint
                 """
             )
     }
