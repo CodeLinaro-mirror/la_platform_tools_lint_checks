@@ -119,6 +119,12 @@ fun isSystemServicePath(context: JavaContext): Boolean {
 
     val filePath = context.file.path
 
+    // Exclude Bluetooth as they use their own `RequiresPermissionDetector` (b/409768276)
+    // Also, as a mainline module, Bluetooth cannot use `@EnforcePermission` (b/433858374#comment7)
+    if (filePath.contains("packages/modules/Bluetooth")) {
+        return false
+    }
+
     // We perform `filePath.contains` instead of `filePath.startsWith` since getting the
     // relative path of a source file is non-trivial. That is because `context.file.path`
     // returns the path to where soong builds the file (i.e. /out/soong/...). Moreover, the
