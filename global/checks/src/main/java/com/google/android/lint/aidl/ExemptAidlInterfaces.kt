@@ -650,7 +650,7 @@ val exemptAidlInterfaces = setOf(
     "android.service.games.IGameServiceController",
     "android.service.games.IGameSessionController",
     "android.service.notification.IDispatchCompletionListener",
-    "android.service.notification.IStatusBarNotificationHolder",
+
     "android.service.oemlock.IOemLockService",
     "android.service.persistentdata.IPersistentDataBlockService",
     "android.service.resolver.IResolverRankerResult",
