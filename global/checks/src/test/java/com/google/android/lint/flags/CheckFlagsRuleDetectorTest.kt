@@ -380,6 +380,60 @@ class CheckFlagsRuleDetectorTest : LintDetectorTest() {
             )
     }
 
+    @Test
+    fun testRequiresFlagsEnabled_withRuleChain_passes() {
+        lint()
+            .files(
+                java(
+                        """
+                    package com.example.app;
+                    import android.platform.test.annotations.RequiresFlagsEnabled;
+                    import android.platform.test.flag.junit.CheckFlagsRule;
+                    import org.junit.Rule;
+                    import org.junit.rules.RuleChain;
+
+                    public class ExampleUnitTest {
+                        @Rule
+                        public final RuleChain chain = RuleChain.outerRule(new CheckFlagsRule());
+
+                        @RequiresFlagsEnabled("my_flag")
+                        public void testMethod() {}
+                    }
+                    """
+                    )
+                    .indented(),
+                *stubs,
+            )
+            .run()
+            .expectClean()
+    }
+
+    @Test
+    fun testRequiresFlagsEnabled_withCustomRule_passes() {
+        lint()
+            .files(
+                java(
+                        """
+                    package com.example.app;
+                    import android.platform.test.annotations.RequiresFlagsEnabled;
+                    import org.junit.Rule;
+
+                    public class ExampleUnitTest {
+                        @Rule
+                        public final CustomRule rule = new CustomRule();
+
+                        @RequiresFlagsEnabled("my_flag")
+                        public void testMethod() {}
+                    }
+                    """
+                    )
+                    .indented(),
+                *stubs,
+            )
+            .run()
+            .expectClean()
+    }
+
     private val requiresFlagsEnabledStub =
         java(
                 """
@@ -429,6 +483,44 @@ class CheckFlagsRuleDetectorTest : LintDetectorTest() {
             )
             .indented()
 
+    private val testRuleStub =
+        java(
+                """
+            package org.junit.rules;
+            public interface TestRule {}
+            """
+            )
+            .indented()
+
+    private val ruleChainStub =
+        java(
+                """
+            package org.junit.rules;
+            public class RuleChain implements TestRule {
+                public static RuleChain outerRule(TestRule outerRule) {
+                    return new RuleChain();
+                }
+                public RuleChain around(TestRule enclosedRule) {
+                    return this;
+                }
+            }
+            """
+            )
+            .indented()
+
+    private val customRuleStub =
+        java(
+                """
+            package com.example.app;
+            import android.platform.test.flag.junit.CheckFlagsRule;
+            import org.junit.rules.TestRule;
+            public class CustomRule implements TestRule {
+                private final CheckFlagsRule mCheckFlagsRule = new CheckFlagsRule();
+            }
+            """
+            )
+            .indented()
+
     private val baseTestWithRule: TestFile =
         java(
                 """
@@ -462,5 +554,8 @@ class CheckFlagsRuleDetectorTest : LintDetectorTest() {
             checkFlagsRuleStub,
             ruleStub,
             testAnnotationStub,
+            testRuleStub,
+            ruleChainStub,
+            customRuleStub,
         )
 }
