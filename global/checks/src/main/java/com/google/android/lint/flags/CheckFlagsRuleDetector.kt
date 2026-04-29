@@ -25,12 +25,17 @@ import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
+import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassType
+import com.intellij.psi.PsiField
+import com.intellij.psi.util.InheritanceUtil
 import java.util.EnumSet
 import org.jetbrains.uast.UAnnotated
+import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UElement
 import org.jetbrains.uast.UField
-import org.jetbrains.uast.toUElement
+import org.jetbrains.uast.visitor.AbstractUastVisitor
 
 /**
  * Lint detector to ensure that any class that uses test flag annotations (@RequiresFlagsEnabled
@@ -69,20 +74,66 @@ class CheckFlagsRuleDetector : Detector(), SourceCodeScanner {
         return node.methods.any { method -> method.hasRequiresFlagsAnnotation() }
     }
 
-    private fun UClass.hasCheckFlagsRule(): Boolean {
-        if (this.fields.any { it.isCheckFlagsRule() }) {
-            return true
-        }
-
-        return this.supers.any { it.toUElement(UClass::class.java)?.hasCheckFlagsRule() ?: false }
-    }
-
     private fun UAnnotated.hasRequiresFlagsAnnotation(): Boolean {
         return findAnnotation("android.platform.test.annotations.RequiresFlagsEnabled") != null ||
             findAnnotation("android.platform.test.annotations.RequiresFlagsDisabled") != null
     }
 
-    private fun UField.isCheckFlagsRule() = this.type.canonicalText == CHECK_FLAGS_RULE
+    private fun PsiClass.hasCheckFlagsRule(
+        visited: MutableSet<PsiClass> = mutableSetOf()
+    ): Boolean {
+        if (!visited.add(this)) {
+            return false
+        }
+
+        if (this.fields.any { it.isCheckFlagsRuleField() }) {
+            return true
+        }
+
+        if (this.fields.filterIsInstance<UField>().any { it.isRuleChainWithCheckFlagsRule() }) {
+            return true
+        }
+
+        if (
+            this.fields.any { field ->
+                val fieldClass = (field.type as? PsiClassType)?.resolve()
+                fieldClass?.isTestRule() == true && fieldClass.hasCheckFlagsRule(visited)
+            }
+        ) {
+            return true
+        }
+
+        return this.supers.any { it.hasCheckFlagsRule(visited) }
+    }
+
+    private fun PsiClass.isTestRule(): Boolean {
+        return InheritanceUtil.isInheritor(this, "org.junit.rules.TestRule") ||
+            InheritanceUtil.isInheritor(this, "org.junit.rules.MethodRule")
+    }
+
+    private fun PsiField.isCheckFlagsRuleField(): Boolean {
+        return this.type.canonicalText == CHECK_FLAGS_RULE
+    }
+
+    private fun UField.isRuleChainWithCheckFlagsRule(): Boolean {
+        if (this.type.canonicalText != "org.junit.rules.RuleChain") return false
+        val initializer = this.uastInitializer ?: return false
+        var found = false
+        initializer.accept(
+            object : AbstractUastVisitor() {
+                override fun visitCallExpression(node: UCallExpression): Boolean {
+                    if (
+                        node.returnType?.canonicalText == CHECK_FLAGS_RULE ||
+                            node.classReference?.resolvedName == "CheckFlagsRule"
+                    ) {
+                        found = true
+                    }
+                    return super.visitCallExpression(node)
+                }
+            }
+        )
+        return found
+    }
 
     companion object {
         private const val CHECK_FLAGS_RULE = "android.platform.test.flag.junit.CheckFlagsRule"
